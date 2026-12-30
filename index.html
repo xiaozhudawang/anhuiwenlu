@@ -1046,6 +1046,27 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
   .hs-node.n1{left:4%;top:7%}.hs-node.n2{right:4%;top:7%}.hs-node.n3{left:4%;bottom:33%}.hs-node.n4{right:4%;bottom:33%}
   .hs-core{top:43%;gap:9px;padding:16px 22px}.hs-glass{border-radius:22px;bottom:14px;padding:11px 14px;font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){.hero-stage{opacity:1}.hs-blob,.hs-ring{animation:none}}
+
+/* ===== 修复：封面一条线往下走 + 轨迹线常显 + 导航可点 ===== */
+/* 封面主线：从舞台顶部贯穿核心、往下走，虚线流动 */
+.hero-stage::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;z-index:1;pointer-events:none;
+  transform:translateX(-50%);border-radius:3px;
+  background:repeating-linear-gradient(180deg,rgba(23,105,210,.70) 0 9px,rgba(56,189,248,.12) 9px 19px);
+  animation:heroLineFlow 1.15s linear infinite}
+@keyframes heroLineFlow{to{background-position:0 19px}}
+.hs-core{z-index:2}
+a.hs-node{cursor:pointer}
+a.hs-node:hover{border-color:rgba(56,189,248,.85);box-shadow:0 20px 42px rgba(23,105,210,.28),inset 0 1px 0 #fff}
+.scroll-hint i{width:3px;height:54px;background:linear-gradient(var(--blue),rgba(56,189,248,.15))}
+/* 一条线轨迹：弯轨底线加深常显，进度线与光晕叠加其上（只保留这一条弯线） */
+.spine-svg .path-base{stroke:rgba(23,105,210,.62);stroke-width:3.5;stroke-dasharray:3 8}
+.spine-svg .path-glow{display:block;stroke:rgba(56,189,248,.30);stroke-width:11}
+.spine-svg .path-prog{stroke-width:4.5;filter:drop-shadow(0 0 5px rgba(56,189,248,.75))}
+@media (prefers-reduced-motion:reduce){.hero-stage::after{animation:none}}
+/* 导航永远在最上层且可点，装饰层不挡点击 */
+.nav{z-index:90}
+.nav-glass,.nav-pill,.hero-glow,.hero .layer{pointer-events:none}
+.nav-links a{position:relative;z-index:2;pointer-events:auto;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1118,10 +1139,10 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
       <span class="hs-ring r1" aria-hidden="true"><i></i></span>
       <span class="hs-ring r2" aria-hidden="true"><i></i></span>
       <span class="hs-core" aria-hidden="true"><b>科技</b><i>+</i><b>教育</b><i>+</i><b>就业</b></span>
-      <span class="hs-node n1" data-depth="26">星云计划<small>央国企就业</small></span>
-      <span class="hs-node n2" data-depth="38">织梦岛 AIGC<small>内容共创</small></span>
-      <span class="hs-node n3" data-depth="32">通义千问<small>数据工程</small></span>
-      <span class="hs-node n4" data-depth="44">AccioWork<small>跨境电商</small></span>
+      <a class="hs-node n1" data-depth="26" href="#xingyun">星云计划<small>央国企就业</small></a>
+      <a class="hs-node n2" data-depth="38" href="#st-aigc">织梦岛 AIGC<small>内容共创</small></a>
+      <a class="hs-node n3" data-depth="32" href="#st-qwen">通义千问<small>数据工程</small></a>
+      <a class="hs-node n4" data-depth="44" href="#acciowork">AccioWork<small>跨境电商</small></a>
       <span class="hs-glass">
         <span class="hv-title"><b>科技 + 教育 + 就业，一站式人才成长平台</b></span>
         <span class="hv-chip">产教融合</span><span class="hv-chip">双师教学</span><span class="hv-chip">真实项目</span>
@@ -1993,6 +2014,20 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
     } else if (initial){ showView("home"); }
   }
   window.addEventListener("hashchange", function(){ routeFromHash(false); });
+  window.addEventListener("popstate", function(){ routeFromHash(false); });
+  /* 栏目链接点击直达切换：不只依赖 hashchange（地址已是该栏目时 hashchange 不触发，会显得点不动） */
+  document.addEventListener("click", function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    var hash = (a.getAttribute("href") || "").slice(1);
+    if (VIEWS.indexOf(hash) === -1 && !/^news-\d+$/.test(hash)) return;
+    e.preventDefault();
+    if (window.location.hash !== "#" + hash){
+      try { window.history.pushState(null, "", "#" + hash); }
+      catch (err) { window.location.hash = hash; return; }
+    }
+    routeFromHash(false);
+  });
 
   /* 入场氛围：浅色光点 */
   var canvas = document.getElementById("dots"), ctx = canvas.getContext("2d"), dots = [];
@@ -2148,7 +2183,7 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
       var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
       d += " C" + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " + c2x.toFixed(1) + " " + c2y.toFixed(1) + " " + p2.x.toFixed(1) + " " + p2.y.toFixed(1);
     }
-    pathBase.setAttribute("d", d); pathProg.setAttribute("d", d);
+    pathBase.setAttribute("d", d); pathGlow.setAttribute("d", d); pathProg.setAttribute("d", d);
     pathLen = pathProg.getTotalLength();
     pathProg.style.strokeDasharray = pathLen;
     var sr = spine.getBoundingClientRect();
@@ -2167,7 +2202,7 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
   stations.forEach(function(st){ stIO.observe(st); });
   function onScrollSpine(){
     if (!pathLen) return;
-    var trigger = window.scrollY + window.innerHeight * .72;
+    var trigger = window.scrollY + window.innerHeight * .88;
     var p = Math.min(1, Math.max(0, (trigger - spineDocTop) / spineH));
     pathProg.style.strokeDashoffset = reduced ? 0 : pathLen * (1 - p);
     if (!reduced && p > 0 && p < 1){
@@ -2178,6 +2213,14 @@ a.contact-card:hover{transform:translateY(-3px);border-color:rgba(56,189,248,.6)
   }
   buildSpinePath();
   window.addEventListener("load", buildSpinePath);
+  /* 图片/字体加载导致版面高度变化时重描轨迹线，避免线错位或消失 */
+  if (window.ResizeObserver){
+    var spineROQueued = false;
+    new ResizeObserver(function(){
+      if (spineROQueued) return; spineROQueued = true;
+      requestAnimationFrame(function(){ spineROQueued = false; buildSpinePath(); });
+    }).observe(spine);
+  }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildSpinePath);
   document.querySelectorAll(".st-more").forEach(function(btn){
     btn.addEventListener("click", function(){ setTimeout(buildSpinePath, 60); setTimeout(buildSpinePath, 650); });
